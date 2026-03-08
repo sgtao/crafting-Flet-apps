@@ -175,3 +175,6 @@ cython_debug/
 
 # local settings
 00_references
+node_modules
+
+docs/.vitepress/cache
