@@ -341,6 +341,371 @@ Fletのページ遷移は**スタック（積み上げ）形式**になってい
 
 -----
 [toTop](#totoppage)
+## Q. `src/011_hello_world src/11_hello_world` の２アプリをルーティングするページを作りたいです。
+
+
+---
+現在のディレクトリ構成（`src/011_hello_world` と `src/11_hello_world`）を活かしつつ、それらを「2つの別アプリ」としてではなく、**1つの大きなアプリ内の「2つのページ」**として統合して切り替える方法を解説します。
+
+Poetryの `src` レイアウトとPythonのインポートルールに則り、以下のように整理しましょう。
+
+---
+
+## 1. ディレクトリ構成の整理
+
+Pythonのインポートで数字から始まる名前はエラーの元になりやすいため、パッケージ名としてのディレクトリはアンダースコアで繋ぐ形（`app_011`など）に合わせるのがベストです。
+
+```text
+src/
+└── flet_study/
+    ├── __init__.py
+    ├── main.py          # 全体の入り口（ポータル）
+    ├── app_011.py       # 旧 011_hello_world の中身
+    └── app_11.py        # 旧 11_hello_world の中身
+
+```
+
+---
+
+## 2. 各アプリの書き換え
+
+それぞれのアプリを `ft.app()` で起動する形から、**「ページの中身（View）を返す関数」**に書き換えます。
+
+### `src/flet_study/app_011.py`
+
+```python
+import flet as ft
+
+def get_view(page: ft.Page):
+    return ft.View(
+        "/app011",
+        [
+            ft.AppBar(title=ft.Text("App 011"), bgcolor=ft.Colors.AMBER_200),
+            ft.Text("これは 011_hello_world の画面です"),
+            ft.ElevatedButton("ポータルに戻る", on_click=lambda _: page.go("/")),
+        ],
+    )
+
+```
+
+### `src/flet_study/app_11.py`
+
+```python
+import flet as ft
+
+def get_view(page: ft.Page):
+    return ft.View(
+        "/app11",
+        [
+            ft.AppBar(title=ft.Text("App 11"), bgcolor=ft.Colors.BLUE_200),
+            ft.Text("これは 11_hello_world の画面です"),
+            ft.ElevatedButton("ポータルに戻る", on_click=lambda _: page.go("/")),
+        ],
+    )
+
+```
+
+---
+
+## 3. 全体を統括する `main.py`
+
+ここでURL（ルート）に応じて表示するファイルを切り替えます。
+
+```python
+import flet as ft
+from flet_study import app_011, app_11  # 作成したファイルをインポート
+
+def main(page: ft.Page):
+    page.title = "アプリポータル"
+
+    def route_change(route):
+        page.views.clear()
+        
+        # ホーム（ポータル）画面
+        page.views.append(
+            ft.View(
+                "/",
+                [
+                    ft.AppBar(title=ft.Text("メインメニュー"), bgcolor=ft.Colors.SURFACE_VARIANT),
+                    ft.Text("実行したいアプリを選んでください", size=20),
+                    ft.ListTile(
+                        title=ft.Text("011: Hello World アプリ"),
+                        on_click=lambda _: page.go("/app011"),
+                    ),
+                    ft.ListTile(
+                        title=ft.Text("11: Hello World アプリ"),
+                        on_click=lambda _: page.go("/app11"),
+                    ),
+                ],
+            )
+        )
+
+        # 各アプリ画面の呼び出し
+        if page.route == "/app011":
+            page.views.append(app_011.get_view(page))
+        elif page.route == "/app11":
+            page.views.append(app_11.get_view(page))
+            
+        page.update()
+
+    def view_pop(view):
+        page.views.pop()
+        top_view = page.views[-1]
+        page.go(top_view.route)
+
+    page.on_route_change = route_change
+    page.on_view_pop = view_pop
+    page.go(page.route)
+
+if __name__ == "__main__":
+    ft.app(target=main)
+
+```
+
+---
+
+## 4. 実行方法
+
+Poetryを使っている場合、以下のコマンドで起動できます。
+
+```bash
+# Script登録している場合
+poetry run start
+
+# 直接ファイルを指定してホットリロードで起動する場合
+poetry run flet run src/flet_study/main.py -d
+
+```
+
+---
+
+## なぜこの方法が良いのか？
+
+* **管理が楽:** 各アプリが独立したファイルなので、コードが長くならず見通しが良いです。
+* **拡張性:** `app_12.py`, `app_13.py` と新しいアプリを作った際も、`main.py` にインポートと1行の `if` 文を追加するだけで済みます。
+* **共通化:** ナビゲーションバーやテーマ設定を `main.py` で一括管理できます。
+
+**次は、各アプリ間で「共通のユーザー設定」などのデータを共有する方法を学びますか？それとも画面のデザイン（レイアウト）を凝ってみますか？**
+
+
+-----
+[toTop](#totoppage)
+## Q. 下のように言われました。解決策を教えてください。
+---
+```sh
+$ poetry run flet src/main.py
+/home/shogo/work/idea/2026_ideas/260308_crafting-Flet-apps/011_flet_study/src/main.py:48: DeprecationWarning: app() is deprecated since version 0.80.0. Use run() instead.
+  ft.app(target=main)
+/home/shogo/work/idea/2026_ideas/260308_crafting-Flet-apps/011_flet_study/src/main.py:45: DeprecationWarning: go() is deprecated since version 0.80.0 and will be removed in version 0.90.0. Use push_route() instead.
+  page.go(page.route)
+```
+
+
+---
+Fletのバージョンアップ（v0.80.0以降）に伴い、古い書き方が「非推奨（DeprecationWarning）」として警告されています。これは「まだ動くけれど、もうすぐ使えなくなるから新しい書き方に変えてね」という合図です。
+
+以下の通り、推奨される最新の書き方に修正しましょう。
+
+---
+
+### 1. 修正が必要な2つのポイント
+
+| 箇所 | 旧い書き方（非推奨） | **新しい書き方（推奨）** |
+| --- | --- | --- |
+| **アプリ起動** | `ft.app(target=main)` | **`ft.run(main)`** |
+| **画面遷移** | `page.go("/path")` | **`page.push_route("/path")`** |
+
+---
+
+### 2. 修正後のコード例 (`src/main.py`)
+
+警告が出ないように修正した全体の構成です。
+
+```python
+import flet as ft
+# 必要に応じて sub-app をインポート
+# from flet_study import app_011, app_11 
+
+def main(page: ft.Page):
+    page.title = "アプリポータル"
+
+    def route_change(e): # e.route で新しいパスが取れます
+        page.views.clear()
+        
+        # ホーム画面
+        page.views.append(
+            ft.View(
+                "/",
+                [
+                    ft.AppBar(title=ft.Text("メインメニュー")),
+                    ft.ElevatedButton(
+                        "011へ", 
+                        on_click=lambda _: page.push_route("/app011") # push_routeを使用
+                    ),
+                ],
+            )
+        )
+
+        # 画面遷移のロジック
+        if page.route == "/app011":
+            # page.views.append(app_011.get_view(page)) などを追加
+            pass
+            
+        page.update()
+
+    # 戻るボタンの処理
+    def view_pop(e):
+        page.views.pop()
+        top_view = page.views[-1]
+        page.push_route(top_view.route) # push_routeを使用
+
+    page.on_route_change = route_change
+    page.on_view_pop = view_pop
+    
+    # 初回起動時のルート設定
+    page.push_route(page.route) 
+
+if __name__ == "__main__":
+    # ft.app ではなく ft.run を使う
+    ft.run(main)
+
+```
+
+---
+
+### 3. なぜ変更されたのか？（豆知識）
+
+* **`ft.run(main)`**: 他のPythonフレームワーク（FastAPIなど）に近い命名規則に合わせ、よりシンプルにするためです。
+* **`page.push_route()`**: ブラウザの履歴スタックに新しいルートを「押し込む（Push）」という動作を明示的に表現するためです。将来的に「履歴を置き換える（replace_route）」などの機能と区別しやすくされています。
+
+### 補足：実行コマンドについて
+
+警告メッセージで `poetry run flet src/main.py` を使用されていますが、もしホットリロード（開発中の自動更新）を使いたい場合は、以下のように `run` を挟むのが一般的です。
+
+```bash
+# ホットリロードありで起動
+poetry run flet run src/main.py
+
+```
+
+これで警告は消えるはずです！
+
+**次は、実際に画面上にボタンやテキストをきれいに並べる「レイアウト（RowやColumn）」のコツについて解説しましょうか？**
+
+-----
+[toTop](#totoppage)
+## Q. 下のように言われました。Web上の最新情報を確認した上で、解決策を教えてください。
+---
+```sh
+$ poetry run flet src/main.py
+/home/shogo/work/idea/2026_ideas/260308_crafting-Flet-apps/011_flet_study/src/main.py:48: DeprecationWarning: app() is deprecated since version 0.80.0. Use run() instead.
+  ft.app(target=main)
+/home/shogo/work/idea/2026_ideas/260308_crafting-Flet-apps/011_flet_study/src/main.py:45: DeprecationWarning: go() is deprecated since version 0.80.0 and will be removed in version 0.90.0. Use push_route() instead.
+  page.go(page.route)
+```
+
+
+---
+Flet 0.80.0 以降、APIの整理が進み、古い書き方に警告が出るようになりました。
+「解決策」はシンプルで、警告メッセージに従って**メソッド名を新しいものに書き換えるだけ**でOKです。
+
+現在の `main.py` を以下のように修正してください。
+
+---
+
+### 修正のポイント
+
+| 旧メソッド (非推奨) | **新メソッド (推奨)** | 理由 |
+| --- | --- | --- |
+| `ft.app(target=main)` | **`ft.run(main)`** | より直感的で簡潔な命名に変更されました。 |
+| `page.go("/route")` | **`page.push_route("/route")`** | ブラウザの履歴に「追加（Push）」することを明確にするためです。 |
+
+---
+
+### 修正後のコード例 (`src/flet_study/main.py`)
+
+警告が出ない最新の書き方です。
+
+```python
+import flet as ft
+from flet_study import app_011, app_11
+
+def main(page: ft.Page):
+    page.title = "アプリポータル"
+
+    def route_change(e): # 引数は route ではなく event(e) を受け取るのが標準的
+        page.views.clear()
+        
+        # ホーム（ポータル）画面
+        page.views.append(
+            ft.View(
+                "/",
+                [
+                    ft.AppBar(title=ft.Text("メインメニュー"), bgcolor=ft.Colors.SURFACE_VARIANT),
+                    ft.Text("実行したいアプリを選んでください", size=20),
+                    # page.go ではなく page.push_route を使用
+                    ft.ListTile(
+                        title=ft.Text("011: Hello World アプリ"),
+                        on_click=lambda _: page.push_route("/app011"),
+                    ),
+                    ft.ListTile(
+                        title=ft.Text("11: Hello World アプリ"),
+                        on_click=lambda _: page.push_route("/app11"),
+                    ),
+                ],
+            )
+        )
+
+        # 各アプリ画面の表示
+        if page.route == "/app011":
+            page.views.append(app_011.get_view(page))
+        elif page.route == "/app11":
+            page.views.append(app_11.get_view(page))
+            
+        page.update()
+
+    def view_pop(view):
+        page.views.pop()
+        top_view = page.views[-1]
+        # 戻る際も push_route を使う（または履歴を戻る操作にする）
+        page.push_route(top_view.route)
+
+    page.on_route_change = route_change
+    page.on_view_pop = view_pop
+    
+    # 初期画面への遷移も push_route
+    page.push_route(page.route)
+
+if __name__ == "__main__":
+    # ft.app ではなく ft.run を使用
+    ft.run(main)
+
+```
+
+---
+
+### なぜこの変更が起きたのか？
+
+Fletはバージョン1.0（正式版）に向けて、内部構造を整理しています。
+
+* **`ft.run()`**: 他のPythonフレームワーク（FastAPIなど）の起動方法と足並みを揃えています。
+* **`push_route()`**: Webブラウザで動かす際、`go` という曖昧な言葉よりも「履歴スタックに積む（Push）」というWeb標準の概念に近づけるための変更です。
+
+### 実行方法の確認
+
+Poetry経由で実行する場合も、中身が書き換わっていれば警告は消えます。
+
+```bash
+poetry run python src/flet_study/main.py
+
+```
+
+これで警告なしに動くはずです！
+
+**次は、作成した複数の画面（011, 11）の間で「共通のテーマ色」をボタン一つで一括変更するような機能を実装してみますか？**
+
+-----
+[toTop](#totoppage)
 ## Q. 
 
 
