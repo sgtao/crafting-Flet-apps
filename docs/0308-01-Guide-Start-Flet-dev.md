@@ -238,11 +238,106 @@ start = "flet_study.main:main"
 
 -----
 [toTop](#totoppage)
-## Q. `Tips: Poetryでのスクリプト登録｀
+## Q. 複数のページを操作する方法を教えてください
 
+---
+Fletで複数のページ（画面遷移）を扱うには、**「ルーティング（Routing）」**という機能を使います。
+Fletのルーティングは、ブラウザのURL（`/` や `/settings` など）と同期して動くため、Webアプリのような感覚でページを切り替えることができます。
+
+最速で理解するために、以下の3つのポイントを押さえた実装例を紹介します。
 
 ---
 
+### 1. ルーティングの仕組み
+
+Fletは以下の流れで画面を切り替えます。
+
+1. **`page.on_route_change`**: URLが変わったときに実行される関数を登録する。
+2. **`page.views`**: ページ（View）を積み上げるリスト。末尾のViewが画面に表示される。
+3. **`page.go("/url")`**: URLを書き換えて遷移を開始する。
+
+---
+
+### 2. 実装コード例 (`src/flet_study/main.py`)
+
+Poetry環境の `src` レイアウトに合わせた書き方です。
+
+```python
+import flet as ft
+
+def main(page: ft.Page):
+    page.title = "Flet Multi-Page App"
+
+    # 1. ルート変更時の処理
+    def route_change(route):
+        page.views.clear()
+        
+        # ホーム画面
+        page.views.append(
+            ft.View(
+                "/",
+                [
+                    ft.AppBar(title=ft.Text("ホーム"), bgcolor=ft.Colors.SURFACE_VARIANT),
+                    ft.Text("ここはホーム画面です", size=30),
+                    ft.ElevatedButton("設定へ行く", on_click=lambda _: page.go("/settings")),
+                ],
+            )
+        )
+        
+        # 設定画面
+        if page.route == "/settings":
+            page.views.append(
+                ft.View(
+                    "/settings",
+                    [
+                        ft.AppBar(title=ft.Text("設定"), bgcolor=ft.Colors.SURFACE_VARIANT),
+                        ft.Text("ここは設定画面です"),
+                        ft.ElevatedButton("ホームに戻る", on_click=lambda _: page.go("/")),
+                    ],
+                )
+            )
+        page.update()
+
+    # 2. 「戻る」ボタンを押した時の処理（ブラウザの戻る等）
+    def view_pop(view):
+        page.views.pop()
+        top_view = page.views[-1]
+        page.go(top_view.route)
+
+    page.on_route_change = route_change
+    page.on_view_pop = view_pop
+    
+    # 3. 初期画面の読み込み
+    page.go(page.route)
+
+if __name__ == "__main__":
+    ft.app(target=main)
+
+```
+
+---
+
+### 3. 解説：なぜ `page.views` を使うのか？
+
+Fletのページ遷移は**スタック（積み上げ）形式**になっています。
+
+* **`page.views.append()`**: 新しい画面を上に重ねる（遷移）。
+* **`page.views.pop()`**: 一番上の画面を取り除く（戻る）。
+
+これにより、モバイルアプリのようなスムーズなスライド遷移や、ブラウザの「戻る」ボタンへの対応が簡単になります。
+
+---
+
+### ステップアップ：より大規模な開発をするなら
+
+アプリが大きくなってきたら、`main.py` にすべての画面を書くのではなく、以下のようにファイルを分けると管理しやすくなります。
+
+* `src/flet_study/views/home.py`
+* `src/flet_study/views/settings.py`
+
+各ファイルで `ft.View` を返す関数を作り、`main.py` でそれを呼び出す構成です。
+
+**次は、ページ間での「データの受け渡し（例：ログイン画面で入力した名前を次の画面で表示する）」についてやってみますか？**
 
 -----
 [toTop](#totoppage)
