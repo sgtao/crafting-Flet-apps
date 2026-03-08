@@ -128,8 +128,8 @@ poetry add flet
 
 3. **仮想環境の有効化:**
 ```bash
-poetry shell
-
+# poetry shell
+eval $(poetry env activate)
 ```
 
 
@@ -147,12 +147,23 @@ Poetryのデフォルト構成では、`flet_study/main.py` にコードを書�
 import flet as ft
 
 def main(page: ft.Page):
-    page.title = "Poetry Flet App"
-    page.add(ft.Text("Poetry環境でFletが動いています！"))
+    page.title = "Hello Wold"
+    # page.add(ft.Text("Poetry環境でFletが動いています！"))
+    page.add(ft.Text("Hello World"))
 
 if __name__ == "__main__":
-    ft.app(target=main)
+    # ft.run(target=main)
+    ft.run(main)
 
+```
+
+### 下のファイル構成で配置
+```sh
+# tree src
+src
+└── 011_hello_world
+    ├── __init__.py
+    └── main.py
 ```
 
 ---
@@ -163,15 +174,18 @@ Fletには便利な「ホットリロード（コード変更の即時反映）�
 
 * **通常起動:**
 ```bash
-poetry run python flet_study/main.py
+# if not run virtual env. with `eval` command
+poetry run flet src/011_hello_world/main.py 
 
+# under python virtual environment:
+flet src/011_hello_world/main.py 
 ```
 
 
 * **ホットリロード有効化（推奨）:**
 ```bash
-poetry run flet run flet_study/main.py -d
-
+# poetry run flet main.py -d
+flet src/011_hello_world/main.py -d
 ```
 
 
@@ -189,13 +203,16 @@ PythonがインストールされていないPCでも動かせるように、OS�
 ビルドには内部でFlutter SDKが利用されますが、Fletが自動で管理してくれます。
 ```bash
 # Windows用の実行ファイルを作成する場合
-poetry run flet build windows
+# poetry run flet build windows
+flet build windows
 
 # macOS用の場合
-poetry run flet build macos
+# poetry run flet build macos
+flet build macos
 
 # Webアプリとしてビルドする場合
-poetry run flet build web
+# poetry run flet build web
+flet build web
 
 ```
 
@@ -221,7 +238,7 @@ start = "flet_study.main:main"
 
 -----
 [toTop](#totoppage)
-## Q. 
+## Q. `Tips: Poetryでのスクリプト登録｀
 
 
 ---
